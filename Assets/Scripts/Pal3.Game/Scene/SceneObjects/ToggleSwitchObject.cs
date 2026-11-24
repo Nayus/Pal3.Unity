@@ -1,4 +1,4 @@
-﻿// ------------------------------------------------------------------------
+// ------------------------------------------------------------------------
 //  Copyright (c) 2021-2026, Jiaqi (0x7c13) Liu. All rights reserved.
 //  See LICENSE file in the project root for license information.
 // ------------------------------------------------------------------------
@@ -8,6 +8,7 @@
 namespace Pal3.Game.Scene.SceneObjects
 {
     using System.Collections;
+    using System.Linq;
     using Command;
     using Command.Extensions;
     using Common;
@@ -44,7 +45,7 @@ namespace Pal3.Game.Scene.SceneObjects
             if (IsActivated) return GetGameEntity();
             IGameEntity sceneObjectGameEntity = base.Activate(resourceProvider, tintColor);
 
-            if (ObjectInfo.SwitchState == 1 && ModelType == SceneObjectModelType.CvdModel)
+            if (CompletedAnimation() && ModelType == SceneObjectModelType.CvdModel)
             {
                 CvdModelRenderer cvdModelRenderer = GetCvdModelRenderer();
                 cvdModelRenderer.SetCurrentTime(cvdModelRenderer.GetDefaultAnimationDuration());
@@ -56,6 +57,15 @@ namespace Pal3.Game.Scene.SceneObjects
             return sceneObjectGameEntity;
         }
 
+        private bool CompletedAnimation()
+        {
+            var states = Engine.Services.ServiceLocator.Instance.Get<State.SceneStateManager>();
+            return states.TryGetSceneObjectStateOverride(SceneInfo.CityName, SceneInfo.SceneName, ObjectInfo.Id, out var saved) &&
+                saved.InteractionAnimationCompleted.HasValue
+                ? saved.InteractionAnimationCompleted.Value
+                : ObjectInfo.SwitchState == 1;
+        }
+
         public override bool IsDirectlyInteractable(float distance)
         {
             return IsActivated &&
@@ -65,46 +75,35 @@ namespace Pal3.Game.Scene.SceneObjects
 
         public override bool ShouldGoToCutsceneWhenInteractionStarted() => true;
 
-        // TODO: Implement element interaction logic for this switch
-        // Can only toggle this switch if ObjectInfo.ElementType matches current player actor's element type.
         public override IEnumerator InteractAsync(InteractionContext ctx)
         {
-            if (ObjectInfo is { Times: INFINITE_TIMES_COUNT, CanOnlyBeTriggeredOnce: 1 })
-            {
-                ObjectInfo.Times = 1;
-            }
-
-            if (!IsInteractableBasedOnTimesCount()) yield break;
-
+            // Native touch type 1 only: direct scripts and linked-object interactions are rejected.
+            if (!ctx.StartedByPlayer || ctx.InitObjectId != ObjectInfo.Id || ObjectInfo.Times == 0)
+                yield break;
+            bool success = false;
+            yield return ElementMechanismRules.AttemptAsync(this, ctx, value => success = value);
+            if (!success)
+                yield break;
+            if (ObjectInfo.CanOnlyBeTriggeredOnce != 0)
+                ElementMechanismRules.CommitSpecialUse(this);
+            else if (!IsInteractableBasedOnTimesCount())
+                yield break;
             FlipAndSaveSwitchState();
-
-            if (ctx.StartedByPlayer && ctx.InitObjectId == ObjectInfo.Id)
-            {
-                Pal3.Instance.Execute(new ActorStopActionAndStandCommand(ActorConstants.PlayerActorVirtualID));
-                Pal3.Instance.Execute(new PlayerActorLookAtSceneObjectCommand(ObjectInfo.Id));
-                Pal3.Instance.Execute(new ActorPerformActionCommand(ActorConstants.PlayerActorVirtualID,
-                        ActorConstants.ActionToNameMap[ActorActionType.Check], 1));
-            }
 
             PlaySfxIfAny();
 
             if (ModelType == SceneObjectModelType.CvdModel)
             {
                 yield return GetCvdModelRenderer().PlayOneTimeAnimationAsync(true);
+                Pal3.Instance.Execute(new SceneSaveGlobalObjectAnimationCompletedCommand(SceneInfo.CityName, SceneInfo.SceneName, ObjectInfo.Id, true));
             }
-            else if (ObjectInfo.Parameters[1] == 180) // Special case for M12-2
+            else if (ModelType == SceneObjectModelType.PolModel && ObjectInfo.Parameters.Skip(3).Any(value => value != 0))
             {
-                ITransform objectTransform = GetGameEntity().Transform;
-                Quaternion rotation = objectTransform.Rotation;
-                Quaternion targetRotation = rotation * Quaternion.Euler(0, 180, 0);
-
-                yield return objectTransform.RotateAsync(targetRotation, 3f, AnimationCurveType.Sine);
-
-                SaveCurrentYRotation();
+                yield return RotateMechanismAsync();
             }
 
             // Disable associated effect object if any
-            if (ObjectInfo.EffectModelType != 0)
+            if (ObjectInfo.Times == 0 && ObjectInfo.EffectModelType != 0)
             {
                 Pal3.Instance.Execute(new SceneActivateObjectCommand((int)ObjectInfo.EffectModelType, 0));
             }
@@ -140,12 +139,12 @@ namespace Pal3.Game.Scene.SceneObjects
                     ExecuteScriptIfAny();
                     if (SceneInfo.Is("m06", "2"))
                     {
-                        yield return CoroutineYieldInstruction.WaitForSeconds(1);
+                        yield return CoroutineYieldInstruction.WaitForGameSeconds(1);
                     }
                     yield return ActivateOrInteractWithObjectIfAnyAsync(ctx, ObjectInfo.LinkedObjectId);
                 }
 
-                yield return CoroutineYieldInstruction.WaitForSeconds(1);
+                yield return CoroutineYieldInstruction.WaitForGameSeconds(1);
             }
             else
             {
@@ -156,6 +155,46 @@ namespace Pal3.Game.Scene.SceneObjects
             {
                 ResetCamera();
             }
+        }
+
+        private IEnumerator RotateMechanismAsync()
+        {
+            ITransform target = GetGameEntity().Transform;
+            // Euler angle conversion reflects yaw without applying position units or X reflection.
+            UnityEngine.Vector3 angles = target.EulerAngles;
+            angles.y = -angles.y;
+            UnityEngine.Vector3 delta = new(ObjectInfo.Parameters[0], ObjectInfo.Parameters[1], ObjectInfo.Parameters[2]);
+            UnityEngine.Vector3 speed = new(ObjectInfo.Parameters[3], ObjectInfo.Parameters[4], ObjectInfo.Parameters[5]);
+            float duration = 0;
+            for (int axis = 0; axis < 3; axis++)
+                if (speed[axis] != 0)
+                    duration = UnityEngine.Mathf.Max(duration, UnityEngine.Mathf.Abs(delta[axis] / speed[axis]));
+            float elapsed = 0;
+            while (elapsed < duration)
+            {
+                if (Engine.Services.GameTimeProvider.Instance.IsPaused)
+                {
+                    yield return null;
+                    continue;
+                }
+
+                UnityEngine.Vector3 value = angles;
+                for (int axis = 0; axis < 3; axis++)
+                    if (speed[axis] != 0)
+                        value[axis] += UnityEngine.Mathf.Sign(delta[axis]) * UnityEngine.Mathf.Min(UnityEngine.Mathf.Abs(delta[axis]), UnityEngine.Mathf.Abs(speed[axis]) * elapsed);
+                target.Rotation = new GameBoxVector3(value.x, value.y, value.z).ToUnityQuaternion();
+                yield return null;
+                elapsed += Engine.Services.GameTimeProvider.Instance.DeltaTime;
+            }
+            UnityEngine.Vector3 end = angles;
+            for (int axis = 0; axis < 3; axis++)
+                if (speed[axis] != 0)
+                    end[axis] += delta[axis];
+            target.Rotation = new GameBoxVector3(end.x, end.y, end.z).ToUnityQuaternion();
+            ObjectInfo.GameBoxXRotation = end.x;
+            ObjectInfo.GameBoxYRotation = end.y;
+            ObjectInfo.GameBoxZRotation = end.z;
+            Pal3.Instance.Execute(new SceneSaveGlobalObjectRotationCommand(SceneInfo.CityName, SceneInfo.SceneName, ObjectInfo.Id, end.x, end.y, end.z));
         }
 
         public override void Deactivate()
