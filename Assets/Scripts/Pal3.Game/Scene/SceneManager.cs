@@ -134,6 +134,31 @@ namespace Pal3.Game.Scene
             return _sceneStateManager.NativeArchiveQueries.PreparePublication(scene.City, scene.Room, scene.Records);
         }
 
+#if PAL3A
+        internal ScnObjectInfo[] ReadNativeGhostSceneObjects(ScnFile scene)
+        {
+            try
+            {
+                NativeArchiveQuerySnapshot history = _sceneStateManager.NativeArchiveQueries.Capture();
+                if ((_sceneStateManager.Compatibility & LegacySaveCompatibility.GhostAuthoredInitial) != 0)
+                {
+                    if (NativeGhostArchiveReplay.TryReadRetainedObjects(scene, history,
+                        out ScnObjectInfo[] retained, out NativeGhostArchiveReplayFailure failure, _sceneObjectIdsToNotLoadFromSaveState))
+                        return retained;
+                    if (failure is NativeGhostArchiveReplayFailure.MissingHistory or NativeGhostArchiveReplayFailure.MissingObjectInfo or
+                        NativeGhostArchiveReplayFailure.MissingPlatformState or NativeGhostArchiveReplayFailure.MissingDependencyHistory)
+                        return NativeGhostArchiveReplay.ReadLegacyInitialObjects(scene);
+                    throw new InvalidOperationException("An unclassified CG replay failure cannot select an old layout.");
+                }
+                return NativeGhostArchiveReplay.ReadRetainedObjects(scene, history, _sceneObjectIdsToNotLoadFromSaveState);
+            }
+            finally
+            {
+                _sceneObjectIdsToNotLoadFromSaveState.Clear();
+            }
+        }
+#endif
+
         public GameScene LoadScene(string sceneCityName, string sceneName) =>
             LoadScene(sceneCityName, sceneName, saveCurrentScene: true);
 
