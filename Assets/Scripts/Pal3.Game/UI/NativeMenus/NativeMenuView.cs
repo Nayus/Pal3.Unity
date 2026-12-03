@@ -32,6 +32,8 @@ namespace Pal3.Game.UI.NativeMenus
         internal static readonly Color DefaultTextColor = new Color32(255, 234, 177, 255);
         internal static readonly Color DarkTextColor = new Color32(0, 31, 12, 255);
 
+        private readonly List<Texture2D> _pageImages = new();
+
         private const float TriggerPressThreshold = 0.55f;
         private const float TriggerReleaseThreshold = 0.30f;
 
@@ -90,6 +92,11 @@ namespace Pal3.Game.UI.NativeMenus
         internal IReadOnlyList<ScrollRect> Scrolls => _scrolls;
 
         internal Action<int> TabRequested
+        {
+            get; set;
+        }
+
+        internal Action<int> SystemPageRequested
         {
             get; set;
         }
@@ -209,6 +216,7 @@ namespace Pal3.Game.UI.NativeMenus
 
         internal void Clear()
         {
+            SystemPageRequested = null;
             Transform oldContent = Content;
             Content = null;
             _preferred = null;
@@ -242,6 +250,10 @@ namespace Pal3.Game.UI.NativeMenus
                 oldContent.gameObject.SetActive(false);
                 DestroyObject(oldContent.gameObject);
             }
+            foreach (Texture2D image in _pageImages)
+                SaveScreenshot.Destroy(image);
+            _pageImages.Clear();
+            Art?.ReleasePageThumbnails();
         }
 
         internal void Hide()
@@ -354,6 +366,14 @@ namespace Pal3.Game.UI.NativeMenus
 
             if (PollGamepadShortcuts())
             {
+                return;
+            }
+
+            int systemPage = Keyboard.current?.pageUpKey.wasPressedThisFrame == true ? -1 :
+                Keyboard.current?.pageDownKey.wasPressedThisFrame == true ? 1 : 0;
+            if (systemPage != 0 && SystemPageRequested is { } systemPageHandler)
+            {
+                systemPageHandler(systemPage);
                 return;
             }
 
