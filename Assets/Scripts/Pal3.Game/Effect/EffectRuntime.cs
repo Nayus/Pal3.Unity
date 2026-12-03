@@ -22,6 +22,10 @@ namespace Pal3.Game.Effect
         private readonly EffectResources _resources;
         private readonly HashSet<int> _failures = new();
         private readonly List<IGameEntity> _playedEffects = new();
+        private readonly List<IGameEntity> _sceneEffectRoots = new();
+
+        internal void TrackSceneEffect(IGameEntity root) => _sceneEffectRoots.Add(root);
+
         private readonly List<PersistentEffect> _persistentEffects = new();
         private int _preloadGeneration;
         private bool _disposed;
@@ -168,6 +172,9 @@ namespace Pal3.Game.Effect
 
         private IEnumerable<GameObject> LiveRoots()
         {
+            _sceneEffectRoots.RemoveAll(root => root.IsNullOrDisposed());
+            foreach (IGameEntity root in _sceneEffectRoots)
+                yield return (GameObject)root.NativeObject;
             foreach (IGameEntity effect in _playedEffects)
                 if (!effect.IsNullOrDisposed())
                     yield return (GameObject)effect.NativeObject;
