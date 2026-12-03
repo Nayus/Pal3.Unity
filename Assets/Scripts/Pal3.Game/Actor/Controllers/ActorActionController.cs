@@ -41,11 +41,11 @@ namespace Pal3.Game.Actor.Controllers
         ICommandExecutor<ActorLoadActionCommand>,
         ICommandExecutor<ActorChangeTextureCommand>,
         ICommandExecutor<ActorChangeColliderSettingCommand>,
-        #if PAL3A
+#if PAL3A
         ICommandExecutor<ActorShowEmoji2Command>,
         ICommandExecutor<ActorChangeTransparencyCommand>,
         ICommandExecutor<ActorPerformAttackCommand>,
-        #endif
+#endif
         ICommandExecutor<GameStateChangedNotification>,
         ICommandExecutor<ActorPerformActionCommand>
     {
@@ -63,7 +63,16 @@ namespace Pal3.Game.Actor.Controllers
         private string _currentAction = string.Empty;
         private bool _fieldMonsterOwnsWalk;
 
-        public int CurrentActionLoopCount { get; private set; }
+        public int CurrentActionLoopCount
+        {
+            get; private set;
+        }
+
+#if PAL3A
+        private WaitUntilCanceled _nativeActionWaiter;
+
+        internal bool NativeActionIsWaiting => _nativeActionWaiter?.ShouldWait() == true;
+#endif
 
         private bool _hasColliderAndRigidBody;
         private float _opacity = 1f;
@@ -296,6 +305,9 @@ namespace Pal3.Game.Actor.Controllers
             WaitUntilCanceled waiter = null)
         {
             _fieldMonsterOwnsWalk = false;
+#if PAL3A
+            _nativeActionWaiter = waiter;
+#endif
             _currentAction = actionName.ToLower();
             Scene.ScenePlaneFog.ApplyActor(GameEntity);
             CurrentActionLoopCount = loopCount;
@@ -414,28 +426,32 @@ namespace Pal3.Game.Actor.Controllers
                 ActorConstants.NameToActionMap[actionName.ToLower()] : null;
 
             // Disable shadow for some of the actors.
-            #if PAL3
-            if (_actor.Id == (int) PlayerActorId.HuaYing) return;
-            #elif PAL3A
+#if PAL3
+            if (_actor.Id == (int)PlayerActorId.HuaYing)
+                return;
+#elif PAL3A
             switch (_actor.Id)
             {
-                case (int) PlayerActorId.TaoZi:
-                case (int) FengYaSongActorId.Feng:
-                case (int) FengYaSongActorId.Ya:
-                case (int) FengYaSongActorId.Song:
+                case (int)PlayerActorId.TaoZi:
+                case (int)FengYaSongActorId.Feng:
+                case (int)FengYaSongActorId.Ya:
+                case (int)FengYaSongActorId.Song:
                     return;
             }
-            #endif
+#endif
 
             // Disable shadow for some actions
             if (actionType.HasValue && ActorConstants.ActionWithoutShadow.Contains(actionType.Value))
             {
-                if (!_shadow.IsNullOrDisposed()) _shadowSpriteRenderer.enabled = false;
+                if (!_shadow.IsNullOrDisposed())
+                    _shadowSpriteRenderer.enabled = false;
             }
             else
             {
-                if (_shadow.IsNullOrDisposed()) RenderShadow();
-                else _shadowSpriteRenderer.enabled = true;
+                if (_shadow.IsNullOrDisposed())
+                    RenderShadow();
+                else
+                    _shadowSpriteRenderer.enabled = true;
             }
         }
 
@@ -506,11 +522,13 @@ namespace Pal3.Game.Actor.Controllers
 
         private IEnumerator ShowEmojiAnimationAsync(ActorEmojiType emojiType, bool waitForAnimation)
         {
-            if (!_actor.IsActive) yield break;
+            if (!_actor.IsActive)
+                yield break;
 
             // For some reason, there are 12 emoji types exist in the game script,
             // but only 11 sprite sheet in the data folder (PAL3A has 12 but PAL3 has 11).
-            if (!Enum.IsDefined(typeof(ActorEmojiType), emojiType)) yield break;
+            if (!Enum.IsDefined(typeof(ActorEmojiType), emojiType))
+                yield break;
 
             ISprite[] sprites = _resourceProvider.GetEmojiSprites(emojiType);
 
@@ -529,13 +547,13 @@ namespace Pal3.Game.Actor.Controllers
                 Pal3.Instance.Execute(new ScriptRunnerAddWaiterRequest(waiter));
             }
 
-            #if PAL3
+#if PAL3
             string emojiSfx = ActorEmojiConstants.EmojiSfxInfo[emojiType];
             if (!string.IsNullOrEmpty(emojiSfx))
             {
                 Pal3.Instance.Execute(new PlaySfxCommand(emojiSfx, 1));
             }
-            #endif
+#endif
 
             yield return billboardRenderer.PlayAnimationAsync(ActorEmojiConstants.AnimationLoopCountInfo[emojiType]);
 
@@ -592,11 +610,12 @@ namespace Pal3.Game.Actor.Controllers
             }
         }
 
-        #if PAL3A
+#if PAL3A
         public void Execute(ActorPerformAttackCommand command)
         {
             if (_actor.Id != command.ActorId || !_actor.IsMainActor() || command.LoopCount == 0 ||
-                !ActorConstants.MainActorCombatActorIdMap.ContainsKey((PlayerActorId)command.ActorId)) return;
+                !ActorConstants.MainActorCombatActorIdMap.ContainsKey((PlayerActorId)command.ActorId))
+                return;
             int weaponType = ServiceLocator.Instance.Get<GameSystems.Team.PlayerProgressManager>().GetWeaponType(command.ActorId);
             string action = weaponType switch
             {
@@ -609,11 +628,12 @@ namespace Pal3.Game.Actor.Controllers
             else if (action != null)
                 EngineLogger.LogWarning($"Attack action {action} is not available for actor {_actor.Id} ({_actor.Name})");
         }
-        #endif
+#endif
 
         public void Execute(ActorStopActionAndStandCommand command)
         {
-            if (_actor.Id != command.ActorId) return;
+            if (_actor.Id != command.ActorId)
+                return;
             PerformAction(_actor.GetIdleAction());
         }
 
@@ -643,16 +663,18 @@ namespace Pal3.Game.Actor.Controllers
 
         public void Execute(ActorShowEmojiCommand command)
         {
-            if (_actor.Id != command.ActorId) return;
+            if (_actor.Id != command.ActorId)
+                return;
             StartCoroutine(ShowEmojiAnimationAsync((ActorEmojiType)command.EmojiId, waitForAnimation: true));
         }
 
-        #if PAL3A
+#if PAL3A
         public void Execute(ActorShowEmoji2Command command)
         {
-            if (_actor.Id != command.ActorId) return;
+            if (_actor.Id != command.ActorId)
+                return;
             StartCoroutine(ShowEmojiAnimationAsync((ActorEmojiType)command.EmojiId, waitForAnimation: false));
         }
-        #endif
+#endif
     }
 }
