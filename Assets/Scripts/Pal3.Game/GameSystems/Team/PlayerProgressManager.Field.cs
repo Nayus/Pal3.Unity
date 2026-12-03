@@ -152,6 +152,9 @@ namespace Pal3.Game.GameSystems.Team
             if (applyBoost)
                 ApplyPermanentItem((int)target.Value, item);
             RecalculatePartyAttributes(clampVitals: true);
+#if PAL3A
+            FieldItemUsed?.Invoke(itemId);
+#endif
             return true;
         }
 

@@ -71,7 +71,13 @@ namespace Pal3.Game.GameSystems.Special
             CommandExecutorRegistry<ICommand>.Instance.Register(this);
         }
 
-        public void Dispose() => CommandExecutorRegistry<ICommand>.Instance.UnRegister(this);
+        public void Dispose()
+        {
+#if PAL3
+            ClearWishPresentation();
+#endif
+            CommandExecutorRegistry<ICommand>.Instance.UnRegister(this);
+        }
 
         internal SpecialGameplayState Capture() => _state.Copy();
 
@@ -82,6 +88,7 @@ namespace Pal3.Game.GameSystems.Special
             _state = new SpecialGameplayState();
 #if PAL3
             _smeltingTalkScript = 0;
+            ClearWishPresentation();
 #endif
         }
 
@@ -128,9 +135,7 @@ namespace Pal3.Game.GameSystems.Special
         {
             var menu = _menu();
             ServiceLocator.Instance.Get<Audio.AudioManager>().Execute(new ResetGameStateCommand());
-            if (!menu.TryOpenServiceMenu(() => menu.RenderServicePage("通关完成", "感谢游玩《仙剑奇侠传三外传：问情篇》。",
-                () => menu.CloseServiceMenu(), new[] { ("继续", (Action)(() => menu.CloseServiceMenu())) }),
-                waitForScript: true, page: NativeMenuPage.Dialog))
+            if (!menu.TryOpenCompletionMenu())
             {
                 throw new InvalidOperationException("Unable to display the game completion screen.");
             }

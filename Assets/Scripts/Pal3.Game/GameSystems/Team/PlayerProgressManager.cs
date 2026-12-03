@@ -110,6 +110,10 @@ namespace Pal3.Game.GameSystems.Team
 
         internal event Action<int> WeaponChanged;
 
+#if PAL3A
+        internal event Action<int> FieldItemUsed;
+#endif
+
         public PlayerProgressManager(GameResourceProvider resources, TeamManager team, InventoryManager inventory)
             : this(resources.GetCombatActorInfos(), resources.GetGameItemInfos(), team, inventory,
                 resources.GetSkillInfos(), resources.GetGameResourceFile<CombatConfigFile>(
@@ -571,6 +575,16 @@ namespace Pal3.Game.GameSystems.Team
             return values;
         }
 
+#if PAL3A
+        internal int[] GetTitleBaseVitals(int actorId)
+        {
+            ActorProgress progress = Get(actorId);
+            int[] values = GetBaseAttributes(actorId, progress.Level);
+            return Enumerable.Range(0, 3).Select(index => checked(values[index] +
+                (progress.BaseAttributeAdjustments?[index] ?? 0))).ToArray();
+        }
+#endif
+
         private int[] CalculateMaximumAttributes(int actorId, ActorProgress progress,
             BattleMagicSwordSnapshot magicSword = null, bool usesNativeDefaultWeapon = false,
             bool includePermanentBonuses = true)
@@ -623,12 +637,21 @@ namespace Pal3.Game.GameSystems.Team
             }), Variant);
         }
 
-        internal Dictionary<int, ActorProgress> CaptureProgress() =>
-            _progress.ToDictionary(pair => pair.Key, pair => CopyProgress(pair.Value));
+        internal Dictionary<int, ActorProgress> CaptureProgress()
+        {
+#if PAL3A
+            // The committed level must never outlive its unarchived refresh.
+            FlushPendingRareChestLevels();
+#endif
+            return _progress.ToDictionary(pair => pair.Key, pair => CopyProgress(pair.Value));
+        }
 
         internal void RestoreProgress(Dictionary<int, ActorProgress> progress)
         {
             int[] previousActors = _progress.Keys.ToArray();
+#if PAL3A
+            _pendingRareChestLevels.Clear();
+#endif
             _progress.Clear();
             foreach ((int actorId, ActorProgress state) in progress)
                 _progress.Add(actorId, CopyProgress(state));
@@ -766,6 +789,19 @@ namespace Pal3.Game.GameSystems.Team
             }
         }
 
+        internal void AddPermanentAttribute(int actorId, int attribute, int amount)
+        {
+            if (attribute is < 3 or >= 12 || amount <= 0 || !TryGetActor(actorId, out _))
+                throw new ArgumentOutOfRangeException();
+            ActorProgress progress = Get(actorId);
+            int[] current = GetCurrentAttributes(actorId);
+            int[] adjustments = progress.BaseAttributeAdjustments ??= new int[12];
+            adjustments[attribute] = (int)Math.Min(MaximumBaseAttributeAdjustment, (long)adjustments[attribute] + amount);
+            InvalidateAttributes(progress);
+            for (int i = 0; i < 3; i++)
+                progress.AttributeOverrides[i] = current[i];
+        }
+
         public void Execute(ActorAddAttributeValueCommand command)
         {
             if (command.AttributeType is >= 0 and < 12 && TryGetActor(command.ActorId, out _))
@@ -850,6 +886,12 @@ namespace Pal3.Game.GameSystems.Team
             progress.SkillUses.TryAdd(command.SkillId, 0);
         }
 
-        public void Execute(ResetGameStateCommand command) => _progress.Clear();
+        public void Execute(ResetGameStateCommand command)
+        {
+#if PAL3A
+            _pendingRareChestLevels.Clear();
+#endif
+            _progress.Clear();
+        }
     }
 }
