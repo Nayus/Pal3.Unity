@@ -169,7 +169,12 @@ namespace Pal3.Battle
             if (!_pal3AForms.TryGetValue(actor.Initial.InstanceId, out Pal3AFormState state) || state.Kind == BattlePal3AFormKind.Human || state.Pending || !actor.Alive)
                 return;
             if (BattlePal3ARules.ExpiresOnRound(state.Rounds, state.RoundLimit))
-                QueuePal3AFormChange(actor, false, false);
+            {
+                if (NativeActorIndex(actor) == 0)
+                    QueuePal3AFormControl(actor, false);
+                else
+                    QueuePal3AFormChange(actor, false, false);
+            }
             else
                 state.Rounds++;
         }
@@ -295,6 +300,7 @@ namespace Pal3.Battle
             internal bool Entering, Lethal;
             internal int Phase;
             internal bool AnimationStarted;
+            internal bool CountControlProgress;
             internal bool Finished;
             internal BattleStageHandle Handle;
             internal long EffectHandle;
@@ -346,7 +352,16 @@ namespace Pal3.Battle
         private void StartPal3ATransformAction(Actor actor, ActionRun run)
         {
             if (run.Kind == BattleAction.Transform)
-                run.StageHandle = QueuePal3AFormChange(actor, true, false);
+                run.StageHandle = QueuePal3AFormControl(actor, true);
+        }
+
+        private BattleStageHandle QueuePal3AFormControl(Actor actor, bool entering)
+        {
+            bool pending = _pal3AForms[actor.Initial.InstanceId].Pending;
+            BattleStageHandle handle = QueuePal3AFormChange(actor, entering, false);
+            if (!pending && NativeActorIndex(actor) == 0)
+                _pal3AFormStages.Last(stage => stage.Actor == actor && !stage.Finished).CountControlProgress = true;
+            return handle;
         }
 
         private void StartPal3APengxuAction(Actor actor, ActionRun run)
@@ -380,6 +395,13 @@ namespace Pal3.Battle
                     return false;
                 _absoluteTimeActor = actor.Initial.InstanceId;
                 stage.Phase = NativeActorIndex(actor) == 0 ? 1 : 2;
+                // Native's transform control thread waits for IsIdle before
+                // its first count. Queued/pending or canceled bodies do not count.
+                if (stage.CountControlProgress)
+                {
+                    stage.CountControlProgress = false;
+                    IncrementProgress(23);
+                }
             }
             if (stage.Phase == 1)
             {
