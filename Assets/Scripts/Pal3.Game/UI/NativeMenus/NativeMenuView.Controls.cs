@@ -909,7 +909,7 @@ namespace Pal3.Game.UI.NativeMenus
         }
     }
 
-    internal sealed class NativeMenuControl : MonoBehaviour, ISelectHandler, IDeselectHandler
+    internal sealed class NativeMenuControl : MonoBehaviour, ISelectHandler, IDeselectHandler, IPointerEnterHandler, IPointerMoveHandler
     {
         internal string Label
         {
@@ -945,6 +945,10 @@ namespace Pal3.Game.UI.NativeMenus
 
             View?.HandleControlSelected(this, eventData);
         }
+
+        public void OnPointerEnter(PointerEventData eventData) => View?.HandleMouseHover(this, eventData);
+
+        public void OnPointerMove(PointerEventData eventData) => View?.HandleMouseHover(this, eventData);
 
         public void OnDeselect(BaseEventData eventData)
         {
