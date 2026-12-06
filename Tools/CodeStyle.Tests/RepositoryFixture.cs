@@ -144,7 +144,7 @@ internal sealed class RepositoryFixture : IDisposable
     {
         for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
             if (File.Exists(Path.Combine(directory.FullName, "global.json")) &&
-                Directory.Exists(Path.Combine(directory.FullName, "tools", "CodeStyle.Tests")))
+                Directory.Exists(Path.Combine(directory.FullName, "Tools", "CodeStyle.Tests")))
                 return directory.FullName;
         throw new DirectoryNotFoundException("The code style tests must run from a repository build output.");
     }

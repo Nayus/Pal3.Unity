@@ -10,7 +10,7 @@ internal sealed record Options(bool Check, bool Verbose, bool All, string? Base,
     internal const string Usage = """
         Format owned C# changes with the pinned .NET SDK and StyleCop layout rules.
 
-        dotnet run --project tools/CodeStyle -- [--check] [--verbose] [--base REF | --all] [PATH ...]
+        dotnet run --project Tools/CodeStyle -- [--check] [--verbose] [--base REF | --all] [PATH ...]
 
         --check      Report required formatting without changing source files.
         --base REF   Include changes since the merge base of HEAD and this Git commit.

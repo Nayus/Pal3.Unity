@@ -3,7 +3,7 @@
 在 Mac 终端运行：
 
 ```sh
-./tools/iOS/deploy.sh
+./Tools/iOS/deploy.sh
 ```
 
 默认编译并更新两作，使用当前本地源码（包括尚未提交的修改），读取工程指定的 Unity 版本、游戏版本和 Apple 签名团队，并根据手机当前版本与本地记录自动递增构建号。**手机原有存档、游戏数据和待导入的原版存档保留，安装后不自动启动游戏，不改系统音量。**
@@ -23,12 +23,12 @@
 ## 常用命令
 
 ```sh
-./tools/iOS/deploy.sh --check                 # 只检查环境和手机连接
-./tools/iOS/deploy.sh --variant PAL3          # 只更新仙三
-./tools/iOS/deploy.sh --variant PAL3A         # 只更新外传
-./tools/iOS/deploy.sh --device 手机UDID       # 指定手机
-./tools/iOS/deploy.sh --build-only            # 仅编译签名（仍连接手机以确定构建号）
-./tools/iOS/deploy.sh --install-only          # 只安装上次成功构建
+./Tools/iOS/deploy.sh --check                 # 只检查环境和手机连接
+./Tools/iOS/deploy.sh --variant PAL3          # 只更新仙三
+./Tools/iOS/deploy.sh --variant PAL3A         # 只更新外传
+./Tools/iOS/deploy.sh --device 手机UDID       # 指定手机
+./Tools/iOS/deploy.sh --build-only            # 仅编译签名（仍连接手机以确定构建号）
+./Tools/iOS/deploy.sh --install-only          # 只安装上次成功构建
 ```
 
 也可使用 `--unity /path/to/Unity`、`--team TEAMID` 和 `--cache /path/to/cache`。缓存必须在主工程之外。同一缓存同一时间只允许一个更新进程。
@@ -40,7 +40,7 @@
 ## 脚本回归
 
 ```sh
-python3 -m unittest discover -s tools/iOS -p 'test_*.py' -v
+python3 -m unittest discover -s Tools/iOS -p 'test_*.py' -v
 ```
 
 覆盖设备选择、构建号递增、防止降级、存档清单核对、源文件变化检测、重复同步、缓存互斥，以及覆盖安装不会调用启动或卸载命令。完整构建仍需要本机 Unity/Xcode；`--check` 不执行构建或安装。

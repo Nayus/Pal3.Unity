@@ -28,6 +28,8 @@ namespace Pal3.Game.MiniGames
     // inventory and sounds remain with the session which owns these callbacks.
     internal sealed class AppraisalPresentation : IDisposable
     {
+        internal static readonly Rect FocusedModelViewport = new(106, 198, 586, 346);
+
         private const string Exhibit = @"SubGame\Appraise\Exhibit\";
         private const string Doing = @"SubGame\Appraise\Do\";
         private const string Numbers = @"SubGame\Appraise\Number\";
@@ -188,7 +190,7 @@ namespace Pal3.Game.MiniGames
                 _zoomFrame = Art("Zoom frame", _zoomBackground, new Rect(86, 136, 628, 469), Exhibit + "ExhibitZoom.tga");
                 Art("Zoom remark", _zoom, new Rect(165, 34, 468, 104), Exhibit + "ExhibitRemark.tga");
                 _zoomSeal = Art("Zoom appraisal seal", _zoom, new Rect(32, 10, 128, 128), Exhibit + "word_type.tga");
-                ZoomTarget = Target("Zoomed model", _zoom, new Rect(106, 198, 586, 346), null);
+                ZoomTarget = Target("Zoomed model", _zoom, FocusedModelViewport, null);
                 _dragSurface = ZoomTarget.gameObject.AddComponent<AppraisalDragSurface>();
                 _dragSurface.Root = _root;
                 _dragSurface.CanDrag = () => CanInvoke(ZoomTarget) &&
@@ -299,6 +301,16 @@ namespace Pal3.Game.MiniGames
         {
             transform.sizeDelta = rect.size;
             transform.anchoredPosition = Position(rect);
+        }
+
+        internal void SetModelViewport(bool focused)
+        {
+            Rect viewport = focused ? FocusedModelViewport : new Rect(0, 0, 800, 600);
+            Place(ModelsImage.rectTransform, viewport);
+            // Sample the same full native projection, but never composite model pixels
+            // over the name, instructions or buttons outside the exhibit aperture.
+            ModelsImage.uvRect = new Rect(viewport.x / 800, 1 - viewport.yMax / 600,
+                viewport.width / 800, viewport.height / 600);
         }
 
         private static RectTransform Panel(string name, Transform parent) =>

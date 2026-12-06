@@ -33,6 +33,9 @@ namespace Build.Editor
 
             rootDict.SetBoolean("UIFileSharingEnabled", true);
             rootDict.SetBoolean("LSSupportsOpeningDocumentsInPlace", true);
+            // Modern Game Mode declaration, plus the original iOS 18 key for older systems.
+            rootDict.SetBoolean("LSSupportsGameMode", true);
+            rootDict.SetBoolean("GCSupportsGameMode", true);
 
             string projectPath = PBXProject.GetPBXProjectPath(pathToBuiltProject);
             var project = new PBXProject();

@@ -410,7 +410,7 @@ namespace Pal3.Game.State
                 : new SavedSceneActor { Active = save.HuaYingMode == 1 };
             // The native pet record does not initialize its script field.
             save.Actors[(int)PlayerActorId.HuaYing].Script = null;
-            foreach (int actor in new[] { 1, 2, 3, 5 })
+            foreach (int actor in new[] { 1, 2, 3, 4, 5 })
                 save.Favor.Add(actor, checked(Int32(data, 8 + actor * 4) - 20));
 
             ReadOnlySpan<byte> sword = data.Slice(ActorsOffset, PlayerRecordSize);
@@ -954,7 +954,15 @@ namespace Pal3.Game.State
 
             // Original archives serialize mechanism state separately from object properties.
             byte mechanismState = data[SceneObjectSize - 8];
-#if PAL3A
+#if PAL3
+            if (info.Type == SceneObjectType.RareChest)
+            {
+                byte failures = data[SceneObjectSize - 7];
+                if (failures > 3)
+                    throw new InvalidDataException("Invalid rare chest failure count.");
+                state.RareChestFailures = failures;
+            }
+#elif PAL3A
             if (info.Type is SceneObjectType.Chest or SceneObjectType.RareChest && mechanismState != 0)
                 state.ChestState = mechanismState;
 #endif

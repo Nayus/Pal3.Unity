@@ -1552,7 +1552,11 @@ namespace Pal3.Game.Tests
                 {
                     var touch = Touchscreen.current;
                     if (touch == null || touch.native)
+                    {
                         touch = InputSystem.AddDevice<Touchscreen>();
+                        // Device changes recheck existing pointer bindings before the first touch press.
+                        yield return null;
+                    }
                     InputSystem.QueueStateEvent(touch, new TouchState { touchId = 1, phase = UnityEngine.InputSystem.TouchPhase.Began, position = point });
                     yield return null;
                     InputSystem.QueueStateEvent(touch, new TouchState { touchId = 1, phase = UnityEngine.InputSystem.TouchPhase.Ended, position = point });

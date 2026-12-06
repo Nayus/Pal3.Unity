@@ -229,9 +229,8 @@ namespace Pal3.Game.State
             get; set;
         }
 
-        // The native PAL3 PgUp route can enter Save even when the m02
-        // interior button is disabled. Keep that page permission separate
-        // from SeekToSaveLoad, which also permits scripted UI entry.
+        // Keep native PgUp page permission separate from SeekToSaveLoad,
+        // which also permits scripted UI entry.
         internal bool NativeSaveShortcutEnabled
         {
             get; set;
@@ -979,6 +978,8 @@ namespace Pal3.Game.State
             }
 
 #if PAL3
+            if (state.RareChestFailures is { } failures && (info.Type != SceneObjectType.RareChest || failures is < 0 or > 3))
+                return false;
             if (state.StoryAnimationStarted.HasValue &&
                 (info.Type != SceneObjectType.StaticOrAnimated || info.Parameters[1] == 0 ||
                     !info.Name.EndsWith(".cvd", StringComparison.OrdinalIgnoreCase)))

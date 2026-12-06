@@ -17,42 +17,42 @@ the Unity project.
 Format current tracked changes and untracked owned C# files, then verify them:
 
 ```sh
-dotnet run --project tools/CodeStyle --
-dotnet run --project tools/CodeStyle -- --check
+dotnet run --project Tools/CodeStyle --
+dotnet run --project Tools/CodeStyle -- --check
 ```
 
 Check changes since the common ancestor of HEAD and a Git ref, including current
 working tree changes, as the pull request workflow does:
 
 ```sh
-dotnet run --project tools/CodeStyle -- --check --base origin/main
+dotnet run --project Tools/CodeStyle -- --check --base origin/main
 ```
 
 Format whole files by selecting explicit repository-relative files or directories:
 
 ```sh
-dotnet run --project tools/CodeStyle -- Assets/Scripts/Pal3.Core
+dotnet run --project Tools/CodeStyle -- Assets/Scripts/Pal3.Core
 ```
 
 Check every owned C# source, or show detailed formatter diagnostics:
 
 ```sh
-dotnet run --project tools/CodeStyle -- --check --all
-dotnet run --project tools/CodeStyle -- --check --verbose
+dotnet run --project Tools/CodeStyle -- --check --all
+dotnet run --project Tools/CodeStyle -- --check --verbose
 ```
 
 Run the formatter's .NET regression tests:
 
 ```sh
-dotnet test tools/CodeStyle.Tests
+dotnet test Tools/CodeStyle.Tests
 ```
 
 After the test command restores both projects, verify their own source whitespace
 with the same SDK checks used by CI:
 
 ```sh
-dotnet format whitespace tools/CodeStyle --no-restore --verify-no-changes
-dotnet format whitespace tools/CodeStyle.Tests --no-restore --verify-no-changes
+dotnet format whitespace Tools/CodeStyle --no-restore --verify-no-changes
+dotnet format whitespace Tools/CodeStyle.Tests --no-restore --verify-no-changes
 ```
 
 ## Scope and preservation

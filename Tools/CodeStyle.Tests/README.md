@@ -3,7 +3,7 @@
 Run the formatter and its tests with the SDK pinned by the repository:
 
 ```sh
-dotnet test tools/CodeStyle.Tests
+dotnet test Tools/CodeStyle.Tests
 ```
 
 The suite uses NUnit and the real .NET CLI; Python and Unity are not required.

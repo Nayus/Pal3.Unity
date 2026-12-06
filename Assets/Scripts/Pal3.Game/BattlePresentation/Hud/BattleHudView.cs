@@ -169,6 +169,7 @@ namespace Pal3.BattleEditor
                 IReadOnlyList<BattleActorSnapshot> actors = combat.Actors;
                 DrawStateCards(actors);
                 DrawSequence(actors);
+                DrawSelectedHealth(actors);
             }
             if (_presenter.Controller != null && _presenter.Page != BattleHudPage.Targets)
                 DrawCommandPage();

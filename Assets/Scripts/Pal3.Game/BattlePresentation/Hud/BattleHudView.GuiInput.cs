@@ -131,7 +131,7 @@ namespace Pal3.BattleEditor
 
         internal void CompleteGuiInput(Event input, Rect content)
         {
-            if (ForeignGuiPointer || !OwnsGuiPointer && !content.Contains(input.mousePosition))
+            if (!AcceptGuiPointer && !OwnsGuiPointer || ForeignGuiPointer || !OwnsGuiPointer && !content.Contains(input.mousePosition))
                 return;
             switch (input.type)
             {

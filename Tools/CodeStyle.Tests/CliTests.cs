@@ -70,7 +70,7 @@ public sealed class CliTests
     public void NewOwnedFilesAreFormattedWhileThirdPartyGeneratedAndOutsidePathsRemainUntouched()
     {
         using var fixture = new RepositoryFixture();
-        string[] excluded = { "Assets/Plugins/Keep.cs", "Assets/Packages/Keep.cs", "Library/Keep.cs", "Logs/Keep.cs", "obj/Keep.cs", "tools/Keep.cs", "Elsewhere.cs" };
+        string[] excluded = { "Assets/Plugins/Keep.cs", "Assets/Packages/Keep.cs", "Library/Keep.cs", "Logs/Keep.cs", "obj/Keep.cs", "Tools/Keep.cs", "Elsewhere.cs" };
         const string bad = "class Keep{void One(){}void Two(){}}";
         foreach (string path in excluded)
             fixture.Write(path, bad);
