@@ -29,6 +29,7 @@ namespace Pal3.Game.Video
         private readonly GameStateManager _gameStateManager;
         private readonly PlayerInputActions _inputActions;
         private readonly VideoPlayer _videoPlayer;
+        private readonly BinkVideoPlayer _binkVideoPlayer;
         private readonly Canvas _videoPlayerUI;
 
         private WaitUntilCanceled _videoPlayingWaiter;
@@ -45,6 +46,9 @@ namespace Pal3.Game.Video
             _videoPlayerUI = Requires.IsNotNull(videoPlayerUI, nameof(videoPlayerUI));
             _videoPlayer = Requires.IsNotNull(videoPlayer, nameof(videoPlayer));
 
+            _binkVideoPlayer = _videoPlayer.gameObject.GetComponent<BinkVideoPlayer>() ??
+                               _videoPlayer.gameObject.AddComponent<BinkVideoPlayer>();
+
             _videoPlayerUI.enabled = false;
             _videoPlayer.loopPointReached += StopVideoInternal;
             _inputActions.VideoPlaying.SkipVideo.performed += SkipVideoPerformed;
@@ -60,6 +64,7 @@ namespace Pal3.Game.Video
             _videoPlayer.loopPointReached -= StopVideoInternal;
 
             // In case video is still playing
+            _binkVideoPlayer?.Stop();
             _videoPlayer.Stop();
             _videoPlayer.targetTexture.Release();
             _videoPlayingWaiter?.CancelWait();
@@ -92,6 +97,7 @@ namespace Pal3.Game.Video
         {
             if (_gameStateManager.GetCurrentState() == GameState.VideoPlaying)
             {
+                _binkVideoPlayer?.Stop();
                 source.Stop();
                 source.targetTexture.Release();
                 _videoPlayingWaiter?.CancelWait();
@@ -100,18 +106,44 @@ namespace Pal3.Game.Video
             }
         }
 
+        private void OnBinkPlaybackError(Exception ex)
+        {
+            EngineLogger.LogException(ex);
+            Pal3.Instance.Execute(new UIDisplayNoteCommand("过场动画播放失败，动画已跳过"));
+            StopVideoInternal(_videoPlayer);
+        }
+
         public void Execute(PlayVideoCommand command)
         {
             _gameStateManager.TryGoToState(GameState.VideoPlaying);
 
+            _binkVideoPlayer?.Stop();
+            _videoPlayer.Stop();
             _videoPlayingWaiter?.CancelWait();
             _videoPlayingWaiter = new WaitUntilCanceled();
             Pal3.Instance.Execute(new ScriptRunnerAddWaiterRequest(_videoPlayingWaiter));
 
             try
             {
-                string videoFilePath = _resourceProvider.GetVideoFilePath(command.Name);
-                Pal3.Instance.StartCoroutine(PlayAsync(videoFilePath));
+                if (_resourceProvider.TryGetVideoFilePath(command.Name, out string videoFilePath))
+                {
+                    Pal3.Instance.StartCoroutine(PlayAsync(videoFilePath));
+                    return;
+                }
+
+                if (_resourceProvider.TryOpenBinkVideoStream(command.Name, out Stream binkStream))
+                {
+                    _videoPlayerUI.enabled = true;
+                    _binkVideoPlayer.Play(
+                        binkStream,
+                        _videoPlayer.targetTexture,
+                        volume: 1.0f,
+                        onCompleted: () => StopVideoInternal(_videoPlayer),
+                        onError: OnBinkPlaybackError);
+                    return;
+                }
+
+                throw new FileNotFoundException($"Cannot find video file or .bik entry for: {command.Name}");
             }
             catch (Exception ex)
             {
@@ -121,6 +153,7 @@ namespace Pal3.Game.Video
                 }
                 EngineLogger.LogException(ex);
                 _videoPlayingWaiter.CancelWait();
+                _videoPlayerUI.enabled = false;
                 _gameStateManager.GoToPreviousState();
             }
         }
